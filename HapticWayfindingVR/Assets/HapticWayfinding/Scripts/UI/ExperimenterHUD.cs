@@ -26,6 +26,8 @@ namespace HapticWayfinding.UI
         [Tooltip("Show the key list and full status at start (F1 toggles).")]
         public bool showHelpOnStart = false;
         [System.NonSerialized] public bool showHelp;
+        /// <summary>F3: hide / show this whole status box (desktop window only; never shown in the headset).</summary>
+        [System.NonSerialized] public bool showHud = true;
         GUIStyle box;
 
         void Awake()
@@ -46,6 +48,7 @@ namespace HapticWayfinding.UI
             if (GUIUtility.keyboardControl != 0) return; // typing in the participant ID field
 
             if (Input.GetKeyDown(KeyCode.F1)) showHelp = !showHelp;
+            if (Input.GetKeyDown(KeyCode.F3)) showHud = !showHud;
             if (Input.GetKeyDown(KeyCode.H)) { output.hapticsEnabled = !output.hapticsEnabled; Mark("haptics_" + (output.hapticsEnabled ? "on" : "off")); }
             if (Input.GetKeyDown(KeyCode.M)) { guide.mode = (GuidanceMode)(((int)guide.mode + 1) % 4); Mark("mode_" + guide.mode); }
             if (Input.GetKeyDown(KeyCode.N)) { guide.distanceCue = (DistanceCue)(((int)guide.distanceCue + 1) % 3); Mark("distcue_" + guide.distanceCue); }
@@ -90,6 +93,7 @@ namespace HapticWayfinding.UI
 
         void OnGUI()
         {
+            if (!showHud) return;
             if (box == null)
             {
                 box = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, fontSize = 13, richText = true, wordWrap = true };
@@ -126,7 +130,7 @@ namespace HapticWayfinding.UI
                     "Vest: " + vest + "\n" +
                     $"Bearing <b>{guide.Bearing:+0;-0;0}</b>  {guide.Distance:0.0} m   <b>{col}</b>\n" +
                     $"{guide.mode} | {view.condition} | figure {figure.motion} | haptics {(output.hapticsEnabled ? "ON" : "OFF")}\n" +
-                    "Log: " + rec + "    <i>F1 keys / details</i>" + calib;
+                    "Log: " + rec + "    <i>F1 keys / details   F3 hide</i>" + calib;
             GUILayout.BeginArea(new Rect(10, 10, showHelp ? 520 : 400, Screen.height - 20));
             GUILayout.Label(status, box);
             GUILayout.BeginHorizontal();
@@ -144,7 +148,7 @@ namespace HapticWayfinding.UI
                     "M  guidance: AdjacentPair / SingleColumn / Interpolated / Off     N  distance cue: None / PulseRate / Intensity\n" +
                     "V  booth glass: clear / frosted (fades)     Tab  desktop layout: Inset / Split / MapOnly / HeadsetOnly\n" +
                     "R  recenter: participant's current spot = booth centre, current heading = forward (saved)     Shift+R  undo\n" +
-                    "H  haptics on/off     + / -  intensity     F2  vest visualizer\n" +
+                    "H  haptics on/off     + / -  intensity     F2  vest visualizer     F3  hide this status box\n" +
                     "C  column test     K  sweep     J  motor test     X  stop test\n" +
                     "L  start / stop CSV log\n" +
                     "F5 send format   F6 flip front L/R   F7 flip back L/R   F8 reset mapping (saved automatically)", box);

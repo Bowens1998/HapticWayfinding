@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#101418">
+<title>Haptic Vest Demo</title>
+<style>
+  :root {
+    --bg: #101418; --panel: #192027; --panel2: #222b34; --line: #2f3a45;
+    --text: #e8edf2; --muted: #93a1ae; --accent: #ff6a3d; --accent2: #ffb347;
+    --ok: #4cd08a; --warn: #f5c04a; --bad: #ff5c5c; --cyan: #3ec7e0;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  body { padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 8px); overscroll-behavior: none; }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 10px 12px 0; }
+  header { display: flex; align-items: center; gap: 8px; }
+  header h1 { font-size: 18px; margin: 0; flex: 1; letter-spacing: .2px; }
+  header h1 small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+  .chip { font-size: 12px; padding: 4px 9px; border-radius: 99px; background: var(--panel2); color: var(--muted); white-space: nowrap; }
+  .chip.ok { background: #173a29; color: var(--ok); }
+  .chip.sim { background: #3a3317; color: var(--warn); }
+  button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; cursor: pointer; touch-action: manipulation; }
+  button:active { transform: scale(.97); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.on { background: #2c3e4f; border-color: var(--cyan); color: #fff; }
+  button.small { padding: 6px 10px; font-size: 13px; border-radius: 8px; }
+  button.lang { padding: 5px 9px; font-size: 12px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row > button { flex: 1 1 0; min-width: 0; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-top: 10px; }
+  .banner { font-size: 13px; color: var(--warn); background: #2e2815; border: 1px solid #4a4020; border-radius: 10px; padding: 8px 10px; margin-top: 10px; display: none; }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+  .tabs button { padding: 9px 4px; font-size: 13px; }
+  .tab { display: none; }
+  .tab.active { display: block; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 6px 2px 0; }
+  .big { font-size: 22px; font-weight: 700; }
+  #radar { width: 100%; aspect-ratio: 1 / 1; display: block; touch-action: none; border-radius: 12px; background: radial-gradient(circle, #1d2731 0%, #141a20 70%); }
+  .readout { display: flex; justify-content: space-between; align-items: baseline; margin: 8px 2px 4px; }
+  .readout .dir { color: var(--accent2); font-weight: 600; }
+  /* vest grids */
+  .vest { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .vest h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); text-align: center; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; padding: 8px; background: #121820; border-radius: 12px; border: 1px solid var(--line); touch-action: none; }
+  .cell { aspect-ratio: 1 / 1; border-radius: 50%; background: #2a343e; transition: background-color 40ms linear, box-shadow 40ms linear; }
+  .grid.pad .cell { border-radius: 30%; }
+  .lr { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); padding: 2px 10px 0; }
+  .fx { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .fx button { padding: 14px 8px; text-align: left; }
+  .fx button b { display: block; font-size: 15px; }
+  .fx button span { font-size: 12px; color: var(--muted); }
+  label.set { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--line); }
+  label.set:last-child { border-bottom: 0; }
+  input[type=range] { width: 55%; accent-color: var(--accent); }
+  input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
+  #log { font: 11.5px/1.35 ui-monospace, Menlo, Consolas, monospace; color: var(--muted); white-space: pre-wrap; max-height: 140px; overflow: auto; margin-top: 8px; }
+  .stopbar { position: sticky; bottom: 0; padding: 10px 0 4px; background: linear-gradient(transparent, var(--bg) 35%); }
+  .stopbar button { width: 100%; background: #3a1d1d; border-color: #6b2b2b; color: #ffb4b4; font-weight: 600; }
+  .preview-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .preview-title span { font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span data-t="title">Haptic Vest Demo</span><small data-t="subtitle">bHaptics TactSuit / Tactot · phone → Bluetooth → vest</small></h1>
+    <span id="status" class="chip">—</span>
+    <button class="lang" id="langBtn">中文</button>
+  </header>
+
+  <div class="banner" id="noBle"></div>
+
+  <div class="panel">
+    <div class="row">
+      <button class="primary" id="connectBtn" data-t="connect">Connect vest</button>
+      <button id="simBtn" data-t="simMode">Demo mode (no vest)</button>
+    </div>
+    <p class="hint" data-t="connectHint">Turn the vest on (LED blinking blue), then tap Connect and pick "TactSuit…" / "Tactot…". Close the bHaptics app on this phone and on any PC first — the vest accepts one connection at a time.</p>
+  </div>
+
+  <div class="tabs">
+    <button data-tab="dir" class="on" data-t="tabDir">Direction</button>
+    <button data-tab="pad" data-t="tabPad">Touch</button>
+    <button data-tab="fx" data-t="tabFx">Effects</button>
+    <button data-tab="set" data-t="tabSet">Setup</button>
+  </div>
+
+  <!-- DIRECTION DEMO -->
+  <section class="tab active" id="tab-dir">
+    <div class="panel">
+      <canvas id="radar" width="600" height="600"></canvas>
+      <div class="readout">
+        <span><span data-t="bearing">Bearing</span> <span class="big" id="bearingTxt">0°</span></span>
+        <span class="dir" id="dirTxt">Front</span>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button class="primary" id="guideBtn" data-t="guideStart">▶ Start guidance</button>
+      </div>
+      <div class="row" style="margin-top:8px" id="motionRow">
+        <button class="small on" data-motion="manual" data-t="mManual">Drag</button>
+        <button class="small" data-motion="orbit" data-t="mOrbit">Walk around</button>
+        <button class="small" data-motion="random" data-t="mRandom">Random</button>
+        <button class="small" data-motion="compass" data-t="mCompass">Turn phone</button>
+      </div>
+      <p class="hint" id="dirHint" data-t="dirHint">The orange dot is a person you need to find; you are in the middle, facing up. Drag the dot around the circle — the vest vibrates on the side of your body that points toward them.</p>
+    </div>
+  </section>
+
+  <!-- TOUCH PAD -->
+  <section class="tab" id="tab-pad">
+    <div class="panel">
+      <div class="vest">
+        <div><h3 data-t="front">FRONT (wearer's view)</h3><div class="grid pad" id="padFront"></div><div class="lr"><span data-t="L">L</span><span data-t="R">R</span></div></div>
+        <div><h3 data-t="back">BACK (wearer's view)</h3><div class="grid pad" id="padBack"></div><div class="lr"><span data-t="L">L</span><span data-t="R">R</span></div></div>
+      </div>
+      <p class="hint" data-t="padHint">Tap a motor to buzz it. Slide your finger across the grid to draw a path on the body.</p>
+    </div>
+  </section>
+
+  <!-- EFFECTS -->
+  <section class="tab" id="tab-fx">
+    <div class="panel fx" id="fxList"></div>
+  </section>
+
+  <!-- SETUP -->
+  <section class="tab" id="tab-set">
+    <div class="panel">
+      <label class="set"><span data-t="intensity">Intensity</span><input type="range" id="intensity" min="10" max="100" value="70"></label>
+      <label class="set"><span data-t="flipFront">Front left/right swapped</span><input type="checkbox" id="flipFront"></label>
+      <label class="set"><span data-t="flipBack">Back left/right swapped</span><input type="checkbox" id="flipBack"></label>
+      <label class="set"><span data-t="allDevices">Show all Bluetooth devices when connecting</span><input type="checkbox" id="allDevices"></label>
+      <div class="row" style="margin-top:10px">
+        <button id="colTestBtn" data-t="colTest">Column test</button>
+        <button id="motorTestBtn" data-t="motorTest">Motor-by-motor test</button>
+      </div>
+      <p class="hint" data-t="testHint">Column test: front columns left→right, then back columns left→right. If the wearer feels the wrong side, tick the matching "swapped" box (saved on this phone).</p>
+      <div id="log"></div>
+    </div>
+  </section>
+
+  <div class="panel">
+    <div class="preview-title"><b data-t="live">Live vest output</b><span id="battery"></span></div>
+    <div class="vest">
+      <div><h3 data-t="front">FRONT (wearer's view)</h3><div class="grid" id="viewFront"></div><div class="lr"><span data-t="L">L</span><span data-t="R">R</span></div></div>
+      <div><h3 data-t="back">BACK (wearer's view)</h3><div class="grid" id="viewBack"></div><div class="lr"><span data-t="L">L</span><span data-t="R">R</span></div></div>
+    </div>
+  </div>
+
+  <div class="stopbar"><button id="stopBtn" data-t="stopAll">■ Stop all vibration</button></div>
+</div>
+
+<script>
+"use strict";
+/* ---------------------------------------------------------------------------
+ * bHaptics TactSuit X40 / Tactot over Web Bluetooth.
+ * Protocol (public reverse-engineering: SenseShift firmware, bhaptics-linux):
+ *   service 6e400001-b5a3-f393-e0a9-e50e24dcca9e
+ *   motor   6e40000a-…  (fallback 6e400002-…)  20 bytes, 2 motors per byte,
+ *           high nibble = even motor, low nibble = odd motor, 0..15 each.
+ *   battery 6e400008-…  first byte = %
+ * Dot grid (what the bHaptics Player calls index 0..19): row-major 4 x 5,
+ * column 0 = wearer's LEFT on both front and back (verified on our Tactot in
+ * the HapticWayfinding VR project). Dot -> 40-slot frame index tables below
+ * are the X40 defaults from bhaptics-linux / freehaptics.
+ * ------------------------------------------------------------------------- */
+const SVC = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const CH_MOTOR_STABLE = "6e40000a-b5a3-f393-e0a9-e50e24dcca9e";
+const CH_MOTOR = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+const CH_BATTERY = "6e400008-b5a3-f393-e0a9-e50e24dcca9e";
+const FRONT_MAP = [31, 30, 1, 0, 33, 32, 3, 2, 35, 34, 5, 4, 37, 36, 7, 6, 39, 38, 9, 8];
+const BACK_MAP = [10, 11, 20, 21, 12, 13, 22, 23, 14, 15, 24, 25, 16, 17, 26, 27, 18, 19, 28, 29];
+const COLS = 4, ROWS = 5, TICK_MS = 40;
+
+/* ---------- i18n ---------- */
+const T = {
+  en: {
+    title: "Haptic Vest Demo", subtitle: "bHaptics TactSuit / Tactot · phone → Bluetooth → vest",
+    connect: "Connect vest", disconnect: "Disconnect", simMode: "Demo mode (no vest)", simOn: "Demo mode: ON",
+    connectHint: "Turn the vest on (LED blinking blue), then tap Connect and pick \"TactSuit…\" / \"Tactot…\". Close the bHaptics app on this phone and on any PC first — the vest accepts one connection at a time.",
+    tabDir: "Direction", tabPad: "Touch", tabFx: "Effects", tabSet: "Setup",
+    bearing: "Bearing", guideStart: "▶ Start guidance", guideStop: "❚❚ Pause guidance",
+    mManual: "Drag", mOrbit: "Walk around", mRandom: "Random", mCompass: "Turn phone",
+    dirHint: "The orange dot is a person you need to find; you are in the middle, facing up. Drag the dot around the circle — the vest vibrates on the side of your body that points toward them.",
+    compassHint: "Hold the phone flat in front of you and turn your whole body. The person stays put in the room; the vibration moves across your body as you turn. Face them = vibration on your chest centre.",
+    front: "FRONT (wearer's view)", back: "BACK (wearer's view)", L: "L", R: "R",
+    padHint: "Tap a motor to buzz it. Slide your finger across the grid to draw a path on the body.",
+    intensity: "Intensity", flipFront: "Front left/right swapped", flipBack: "Back left/right swapped",
+    allDevices: "Show all Bluetooth devices when connecting", colTest: "Column test", motorTest: "Motor-by-motor test",
+    testHint: "Column test: front columns left→right, then back columns left→right. If the wearer feels the wrong side, tick the matching \"swapped\" box (saved on this phone).",
+    live: "Live vest output", stopAll: "■ Stop all vibration",
+    stNone: "not connected", stConnecting: "connecting…", stConn: "connected", stSim: "demo mode",
+    noBle: "This browser can't talk to Bluetooth devices. Android: open this page in Chrome. iPhone: Safari doesn't support Web Bluetooth — open the page in the free \"Bluefy\" browser app. Demo mode below still works without the vest.",
+    insecure: "Bluetooth needs a secure (https://) page. Open the hosted link instead of a downloaded file.",
+    dirs: ["Front", "Front-right", "Right", "Back-right", "Back", "Back-left", "Left", "Front-left"],
+    fx: {
+      heartbeat: ["Heartbeat", "lub-dub on the chest"], hitFront: ["Impact – front", "hit on the chest, spreading"],
+      hitBack: ["Impact – back", "hit on the back, spreading"], around: ["Around the body", "wave circles the torso"],
+      rise: ["Rising", "bottom → top, front & back"], alarm: ["Alarm", "fast full-body pulses"],
+      leftRight: ["Left ↔ right", "sweep across the chest"], knock: ["Shoulder tap", "two taps, top right"],
+    },
+    batt: "Battery",
+  },
+  zh: {
+    title: "触觉背心演示", subtitle: "bHaptics TactSuit / Tactot · 手机 → 蓝牙 → 背心",
+    connect: "连接背心", disconnect: "断开", simMode: "演示模式（不接背心）", simOn: "演示模式：开",
+    connectHint: "打开背心电源（指示灯闪蓝色），点“连接背心”，在弹窗里选 “TactSuit…” 或 “Tactot…”。请先关掉这台手机和电脑上的 bHaptics 程序——背心同一时间只能连一个设备。",
+    tabDir: "方位", tabPad: "点触", tabFx: "效果", tabSet: "设置",
+    bearing: "方位角", guideStart: "▶ 开始引导", guideStop: "❚❚ 暂停引导",
+    mManual: "拖动", mOrbit: "绕圈走", mRandom: "随机", mCompass: "转动手机",
+    dirHint: "橙色圆点是要找的人，你站在中间、面朝上方。拖动圆点绕圈，背心会在你身体朝向那个人的一侧振动。",
+    compassHint: "把手机平放在身前，整个人原地转身。那个人在房间里的位置不变，转身时振动会在身上移动；正对着他时，振动在胸口正中。",
+    front: "前片（穿戴者视角）", back: "后片（穿戴者视角）", L: "左", R: "右",
+    padHint: "点一个马达让它振动；手指在网格上滑动，可以在身上“画”出一条路径。",
+    intensity: "强度", flipFront: "前片左右反了", flipBack: "后片左右反了",
+    allDevices: "连接时显示所有蓝牙设备", colTest: "列测试", motorTest: "逐个马达测试",
+    testHint: "列测试：先前片从左到右，再后片从左到右。如果穿戴者感觉左右反了，勾选对应的“左右反了”（会保存在这台手机上）。",
+    live: "背心实时输出", stopAll: "■ 停止所有振动",
+    stNone: "未连接", stConnecting: "连接中…", stConn: "已连接", stSim: "演示模式",
+    noBle: "这个浏览器不支持蓝牙设备。安卓：请用 Chrome 打开本页。iPhone：Safari 不支持 Web Bluetooth，请用免费的 “Bluefy” 浏览器打开。不接背心时，下面的演示模式也能用。",
+    insecure: "蓝牙功能需要 https:// 页面。请打开网址链接，不要直接打开下载的文件。",
+    dirs: ["正前", "右前", "正右", "右后", "正后", "左后", "正左", "左前"],
+    fx: {
+      heartbeat: ["心跳", "胸口“咚-咚”"], hitFront: ["前方冲击", "胸口被击中后扩散"],
+      hitBack: ["后方冲击", "背后被击中后扩散"], around: ["绕身一圈", "振动绕躯干转一圈"],
+      rise: ["由下往上", "前后同时从腰到肩"], alarm: ["警报", "全身快速脉冲"],
+      leftRight: ["左右扫动", "横扫胸口"], knock: ["拍肩", "右肩轻拍两下"],
+    },
+    batt: "电量",
+  },
+};
+let lang = (localStorage.getItem("hv_lang") || (navigator.language || "").toLowerCase().startsWith("zh") && "zh") || "en";
+const t = k => T[lang][k];
+
+/* ---------- state ---------- */
+const S = {
+  dev: null, ch: null, noResp: false, writing: false, sim: false,
+  lastFrame: "", lastSend: 0,
+  intensity: +(localStorage.getItem("hv_int") || 70) / 100,
+  flipFront: localStorage.getItem("hv_ff") === "1",
+  flipBack: localStorage.getItem("hv_fb") === "1",
+  guide: false, motion: "manual",
+  figWorld: 0,      // figure azimuth in the room (deg, 0 = north/up)
+  heading: 0,       // participant heading (deg); only changes in compass mode
+  orbitSpeed: 30,   // deg/s
+  randNext: 0,
+  pad: { front: new Map(), back: new Map() },  // pointerId -> {i, t}
+  taps: [],         // {face, i, until}
+  fx: null,         // {fn, t0, dur}
+};
+const front = new Float32Array(20), back = new Float32Array(20);
+
+/* ---------- direction -> columns (adjacent pair, same as the VR project) ---------- */
+// 8 vertical columns around the torso, by azimuth relative to facing (deg, + = right)
+const RING = [
+  { face: "front", col: 0, a: -67.5 }, { face: "front", col: 1, a: -22.5 },
+  { face: "front", col: 2, a: 22.5 }, { face: "front", col: 3, a: 67.5 },
+  { face: "back", col: 3, a: 112.5 }, { face: "back", col: 2, a: 157.5 },
+  { face: "back", col: 1, a: 202.5 }, { face: "back", col: 0, a: 247.5 },
+];
+const wrap180 = a => ((a % 360) + 540) % 360 - 180;
+const wrap360 = a => ((a % 360) + 360) % 360;
+function directionColumns(bearing) {
+  // returns [{face,col,w}] — the two columns either side of the bearing, linearly weighted
+  let b = wrap360(bearing + 67.5);          // shift so RING[0] is at 0
+  const seg = Math.floor(b / 45) % 8, f = (b - seg * 45) / 45;
+  const a = RING[seg], c = RING[(seg + 1) % 8];
+  // keep both columns clearly on: 0.55..1 instead of 0..1, so the pair reads as one cue
+  return [{ ...a, w: 0.55 + 0.45 * (1 - f) }, { ...c, w: 0.55 + 0.45 * f }];
+}
+function dirName(b) { return t("dirs")[Math.round(wrap360(b) / 45) % 8]; }
+const relBearing = () => wrap180(S.figWorld - S.heading);
+
+/* ---------- effects (time-based, return levels into front/back) ---------- */
+const put = (arr, c, r, v) => { if (c >= 0 && c < COLS && r >= 0 && r < ROWS) { const i = r * COLS + c; arr[i] = Math.max(arr[i], v); } };
+const blob = (arr, x, y, rad, v) => { for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const d = Math.hypot(c - x, r - y); if (d < rad) put(arr, c, r, v * (1 - d / rad)); } };
+const pulse = (tt, start, len) => (tt >= start && tt < start + len) ? Math.sin(Math.PI * (tt - start) / len) : 0;
+const FX = {
+  heartbeat: { dur: 3000, run(tt) { const k = tt % 1000; const v = Math.max(pulse(k, 0, 140), 0.7 * pulse(k, 220, 160)); blob(front, 1.0, 1.4, 1.6, v); } },
+  hitFront: { dur: 900, run(tt) { const r = 0.4 + tt / 250; const v = Math.max(0, 1 - tt / 900); blob(front, 1.5, 1.8, r, v); } },
+  hitBack: { dur: 900, run(tt) { const r = 0.4 + tt / 250; const v = Math.max(0, 1 - tt / 900); blob(back, 1.5, 1.8, r, v); } },
+  around: { dur: 2400, run(tt) { const az = -180 + 360 * (tt / 2400) * 1.0 + 180; for (const p of directionColumns(az - 180)) colFill(p.face, p.col, p.w); } },
+  rise: { dur: 1600, run(tt) { const y = 4.6 - 5.2 * (tt / 1600); for (let r = 0; r < ROWS; r++) { const v = Math.max(0, 1 - Math.abs(r - y) / 1.1); for (let c = 0; c < COLS; c++) { put(front, c, r, v); put(back, c, r, v); } } } },
+  alarm: { dur: 2400, run(tt) { const v = pulse(tt % 300, 0, 160); for (let i = 0; i < 20; i++) { front[i] = Math.max(front[i], v); back[i] = Math.max(back[i], v); } } },
+  leftRight: { dur: 2000, run(tt) { const ph = tt / 1000; const x = ph < 1 ? -0.3 + 3.6 * ph : 3.3 - 3.6 * (ph - 1); blob(front, x, 2, 1.3, 1); } },
+  knock: { dur: 700, run(tt) { const v = Math.max(pulse(tt, 0, 120), pulse(tt, 260, 120)); put(front, 3, 0, v); put(back, 3, 0, v); put(front, 2, 0, v * 0.5); put(back, 2, 0, v * 0.5); } },
+};
+function colFill(face, col, w) { const arr = face === "front" ? front : back; for (let r = 0; r < ROWS; r++) put(arr, col, r, w); }
+let calib = null; // {steps:[fn], i, next}
+
+/* ---------- main loop ---------- */
+let lastT = performance.now();
+function tick() {
+  const now = performance.now(), dt = Math.min(0.2, (now - lastT) / 1000); lastT = now;
+  front.fill(0); back.fill(0);
+
+  // figure motion
+  if (S.motion === "orbit") S.figWorld = wrap360(S.figWorld + S.orbitSpeed * dt);
+  if (S.motion === "random" && now > S.randNext) { S.figWorld = wrap360(S.figWorld + 60 + Math.random() * 240); S.randNext = now + 2500; }
+
+  if (S.guide && currentTab === "dir") for (const p of directionColumns(relBearing())) colFill(p.face, p.col, p.w);
+
+  for (const m of [S.pad.front, S.pad.back]) for (const v of m.values()) { const arr = m === S.pad.front ? front : back; arr[v.i] = 1; }
+  S.taps = S.taps.filter(x => x.until > now);
+  for (const x of S.taps) { const arr = x.face === "front" ? front : back; arr[x.i] = Math.max(arr[x.i], 1); }
+
+  if (S.fx) { const tt = now - S.fx.t0; if (tt > S.fx.dur) S.fx = null; else S.fx.run(tt); }
+  if (calib) runCalib(now);
+
+  render();
+  send();
+}
+setInterval(tick, TICK_MS);
+
+/* ---------- frame packing + BLE ---------- */
+function buildFrame() {
+  const m = new Uint8Array(40);
+  const place = (arr, map, flip) => {
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const v = arr[r * COLS + c]; if (v <= 0.01) continue;
+      const cc = flip ? COLS - 1 - c : c;
+      m[map[r * COLS + cc]] = Math.max(m[map[r * COLS + cc]], Math.min(15, Math.round(v * S.intensity * 15)));
+    }
+  };
+  place(front, FRONT_MAP, S.flipFront); place(back, BACK_MAP, S.flipBack);
+  const out = new Uint8Array(20);
+  for (let i = 0; i < 20; i++) out[i] = (m[2 * i] << 4) | m[2 * i + 1];
+  return out;
+}
+async function send() {
+  if (!S.ch || S.writing) return;
+  const f = buildFrame(), key = f.join(","), now = performance.now();
+  const active = f.some(b => b);
+  // only send on change, plus a keep-alive while something is on
+  if (key === S.lastFrame && !(active && now - S.lastSend > 400)) return;
+  S.writing = true;
+  try {
+    if (S.noResp && S.ch.writeValueWithoutResponse) await S.ch.writeValueWithoutResponse(f);
+    else if (S.ch.writeValueWithResponse) await S.ch.writeValueWithResponse(f);
+    else await S.ch.writeValue(f);
+    S.lastFrame = key; S.lastSend = now;
+  } catch (e) { log("write failed: " + e.message); }
+  S.writing = false;
+}
+async function connect() {
+  if (S.dev && S.dev.gatt.connected) { S.dev.gatt.disconnect(); return; }
+  if (!navigator.bluetooth) { showNoBle(); return; }
+  try {
+    setStatus("connecting");
+    const opts = document.getElementById("allDevices").checked
+      ? { acceptAllDevices: true, optionalServices: [SVC] }
+      : { filters: [{ namePrefix: "TactSuit" }, { namePrefix: "Tactot" }, { namePrefix: "Tact" }, { services: [SVC] }], optionalServices: [SVC] };
+    const dev = await navigator.bluetooth.requestDevice(opts);
+    S.dev = dev; log("selected: " + (dev.name || dev.id));
+    dev.addEventListener("gattserverdisconnected", () => { S.ch = null; setStatus("none"); log("disconnected"); });
+    const server = await dev.gatt.connect();
+    const svc = await server.getPrimaryService(SVC);
+    let ch = null;
+    for (const uuid of [CH_MOTOR_STABLE, CH_MOTOR]) { try { ch = await svc.getCharacteristic(uuid); log("motor characteristic " + uuid.slice(4, 8)); break; } catch (e) { log("no " + uuid.slice(4, 8)); } }
+    if (!ch) throw new Error("motor characteristic not found");
+    S.noResp = !!(ch.properties && ch.properties.writeWithoutResponse);
+    S.ch = ch; S.lastFrame = "";
+    S.sim = false; updateSimBtn();
+    setStatus("conn");
+    try { const b = await (await svc.getCharacteristic(CH_BATTERY)).readValue(); document.getElementById("battery").textContent = t("batt") + " " + b.getUint8(0) + "%"; } catch (e) { /* optional */ }
+    // short hello buzz so the wearer knows it worked
+    S.fx = { ...FX.knock, t0: performance.now() };
+  } catch (e) {
+    log("connect: " + e.message);
+    setStatus(S.ch ? "conn" : (S.sim ? "sim" : "none"));
+  }
+}
+async function stopAll() {
+  S.fx = null; calib = null; S.taps = []; S.pad.front.clear(); S.pad.back.clear();
+  setGuide(false);
+  if (S.ch) { try { while (S.writing) await new Promise(r => setTimeout(r, 10)); S.writing = true; const z = new Uint8Array(20); if (S.noResp && S.ch.writeValueWithoutResponse) await S.ch.writeValueWithoutResponse(z); else await (S.ch.writeValueWithResponse ? S.ch.writeValueWithResponse(z) : S.ch.writeValue(z)); S.lastFrame = z.join(","); } catch (e) { } S.writing = false; }
+}
+
+/* ---------- calibration ---------- */
+function startColumnTest() {
+  const steps = [];
+  for (const face of ["front", "back"]) for (let c = 0; c < COLS; c++) steps.push(() => colFill(face, c, 1));
+  calib = { steps, i: 0, next: performance.now(), on: 700, off: 300 };
+}
+function startMotorTest() {
+  const steps = [];
+  for (const face of ["front", "back"]) for (let i = 0; i < 20; i++) steps.push(() => { (face === "front" ? front : back)[i] = 1; });
+  calib = { steps, i: 0, next: performance.now(), on: 350, off: 120 };
+}
+function runCalib(now) {
+  const per = calib.on + calib.off, k = Math.floor((now - calib.next) / per);
+  if (k >= calib.steps.length) { calib = null; return; }
+  if ((now - calib.next) - k * per < calib.on) calib.steps[k]();
+}
+
+/* ---------- UI: vest grids ---------- */
+function makeGrid(el, face, interactive) {
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const d = document.createElement("div"); d.className = "cell"; d.dataset.i = r * COLS + c; el.appendChild(d); }
+  if (!interactive) return;
+  const map = S.pad[face];
+  const hit = (e) => { const el2 = document.elementFromPoint(e.clientX, e.clientY); return el2 && el2.parentElement === el && el2.dataset.i !== undefined ? +el2.dataset.i : null; };
+  el.addEventListener("pointerdown", e => { el.setPointerCapture(e.pointerId); const i = hit(e); if (i !== null) { map.set(e.pointerId, { i }); S.taps.push({ face, i, until: performance.now() + 250 }); } });
+  el.addEventListener("pointermove", e => { if (!map.has(e.pointerId)) return; const i = hit(e); if (i !== null) map.set(e.pointerId, { i }); });
+  const up = e => map.delete(e.pointerId);
+  el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+}
+const views = [["viewFront", front], ["viewBack", back], ["padFront", front], ["padBack", back]];
+function render() {
+  for (const [id, arr] of views) {
+    const cells = document.getElementById(id).children;
+    for (let i = 0; i < 20; i++) {
+      const v = Math.min(1, arr[i] * (0.35 + 0.65 * S.intensity));
+      cells[i].style.backgroundColor = v > 0.01 ? `rgba(255,${Math.round(150 - 90 * v)},61,${0.35 + 0.65 * v})` : "";
+      cells[i].style.boxShadow = v > 0.01 ? `0 0 ${Math.round(14 * v)}px rgba(255,106,61,${0.8 * v})` : "";
+    }
+  }
+  drawRadar();
+}
+
+/* ---------- UI: radar ---------- */
+const cv = document.getElementById("radar"), cx = cv.getContext("2d");
+function drawRadar() {
+  if (currentTab !== "dir") return;
+  const W = cv.width, H = cv.height, R = W * 0.38, ox = W / 2, oy = H / 2;
+  cx.clearRect(0, 0, W, H);
+  const rel = relBearing();
+  // room rotates with heading in compass mode, so "up" is always where you face
+  cx.save(); cx.translate(ox, oy);
+  cx.strokeStyle = "#2f3a45"; cx.lineWidth = 2;
+  for (const k of [1, 0.66, 0.33]) { cx.beginPath(); cx.arc(0, 0, R * k, 0, Math.PI * 2); cx.stroke(); }
+  cx.fillStyle = "#93a1ae"; cx.font = "600 22px system-ui"; cx.textAlign = "center"; cx.textBaseline = "middle";
+  const lab = lang === "zh" ? ["前", "右", "后", "左"] : ["FRONT", "RIGHT", "BACK", "LEFT"];
+  [[0, -R - 26], [R + 34, 0], [0, R + 26], [-R - 34, 0]].forEach((p, i) => cx.fillText(lab[i], p[0], p[1]));
+  // glass booth
+  cx.strokeStyle = "rgba(62,199,224,.35)"; cx.lineWidth = 3; cx.strokeRect(-R * 0.2, -R * 0.2, R * 0.4, R * 0.4);
+  // active columns as an arc on the body ring
+  if (S.guide) {
+    for (const p of directionColumns(rel)) {
+      const a = (p.a - 90) * Math.PI / 180;
+      cx.strokeStyle = `rgba(255,106,61,${0.4 + 0.6 * p.w})`; cx.lineWidth = 16; cx.lineCap = "round";
+      cx.beginPath(); cx.arc(0, 0, R * 0.13, a - 0.3, a + 0.3); cx.stroke();
+    }
+  }
+  // you
+  cx.fillStyle = "#e8edf2"; cx.beginPath(); cx.arc(0, 0, R * 0.09, 0, Math.PI * 2); cx.fill();
+  cx.fillStyle = "#101418"; cx.beginPath(); cx.moveTo(0, -R * 0.075); cx.lineTo(R * 0.045, R * 0.02); cx.lineTo(-R * 0.045, R * 0.02); cx.closePath(); cx.fill();
+  // line + figure
+  const fa = (rel - 90) * Math.PI / 180, fx = Math.cos(fa) * R, fy = Math.sin(fa) * R;
+  cx.strokeStyle = "rgba(62,199,224,.7)"; cx.lineWidth = 3; cx.setLineDash([10, 8]);
+  cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(fx, fy); cx.stroke(); cx.setLineDash([]);
+  cx.fillStyle = "#ff6a3d"; cx.beginPath(); cx.arc(fx, fy, R * 0.11, 0, Math.PI * 2); cx.fill();
+  cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(fx, fy - R * 0.035, R * 0.03, 0, Math.PI * 2); cx.fill();
+  cx.fillRect(fx - R * 0.018, fy - R * 0.005, R * 0.036, R * 0.06);
+  cx.restore();
+  document.getElementById("bearingTxt").textContent = (rel > 0 ? "+" : "") + Math.round(rel) + "°";
+  document.getElementById("dirTxt").textContent = dirName(rel);
+}
+function radarPointer(e) {
+  if (S.motion === "orbit" || S.motion === "random") setMotion("manual");
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
+  if (Math.hypot(x, y) < r.width * 0.06) return;
+  const rel = Math.atan2(x, -y) * 180 / Math.PI;
+  S.figWorld = wrap360(rel + S.heading);
+  if (!S.guide) setGuide(true);
+}
+let dragging = false;
+cv.addEventListener("pointerdown", e => { dragging = true; cv.setPointerCapture(e.pointerId); radarPointer(e); });
+cv.addEventListener("pointermove", e => { if (dragging) radarPointer(e); });
+cv.addEventListener("pointerup", () => dragging = false);
+cv.addEventListener("pointercancel", () => dragging = false);
+
+/* ---------- compass ---------- */
+let compassOn = false;
+function onOrient(e) {
+  let h = null;
+  if (typeof e.webkitCompassHeading === "number") h = e.webkitCompassHeading;           // iOS
+  else if (e.absolute && typeof e.alpha === "number") h = 360 - e.alpha;                 // Android absolute
+  else if (typeof e.alpha === "number") h = 360 - e.alpha;                               // relative fallback
+  if (h === null) return;
+  // light smoothing across the 0/360 seam
+  S.heading = wrap360(S.heading + wrap180(h - S.heading) * 0.35);
+}
+async function enableCompass() {
+  try {
+    if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+      const p = await DeviceOrientationEvent.requestPermission(); if (p !== "granted") throw new Error("permission denied");
+    }
+    if (!compassOn) {
+      window.addEventListener("deviceorientationabsolute", onOrient);
+      window.addEventListener("deviceorientation", e => { if (!("ondeviceorientationabsolute" in window)) onOrient(e); });
+      compassOn = true;
+    }
+    // put the person straight ahead of where the phone points now
+    setTimeout(() => { S.figWorld = S.heading; }, 300);
+  } catch (e) { log("compass: " + e.message); }
+}
+
+/* ---------- controls ---------- */
+let currentTab = "dir";
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+  currentTab = b.dataset.tab;
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + currentTab));
+}));
+function setGuide(on) { S.guide = on; document.getElementById("guideBtn").textContent = t(on ? "guideStop" : "guideStart"); }
+document.getElementById("guideBtn").addEventListener("click", () => setGuide(!S.guide));
+function setMotion(m) {
+  S.motion = m;
+  document.querySelectorAll("#motionRow button").forEach(b => b.classList.toggle("on", b.dataset.motion === m));
+  document.getElementById("dirHint").textContent = t(m === "compass" ? "compassHint" : "dirHint");
+  if (m !== "compass") S.heading = 0, S.figWorld = wrap360(S.figWorld);
+}
+document.querySelectorAll("#motionRow button").forEach(b => b.addEventListener("click", async () => {
+  const m = b.dataset.motion;
+  if (m === "compass") await enableCompass();
+  else if (S.motion === "compass") S.figWorld = relBearing();
+  setMotion(m);
+  if (m !== "manual") setGuide(true);
+}));
+document.getElementById("connectBtn").addEventListener("click", connect);
+document.getElementById("simBtn").addEventListener("click", () => { S.sim = !S.sim; updateSimBtn(); if (!S.ch) setStatus(S.sim ? "sim" : "none"); });
+function updateSimBtn() { const b = document.getElementById("simBtn"); b.classList.toggle("on", S.sim); b.textContent = t(S.sim ? "simOn" : "simMode"); }
+document.getElementById("stopBtn").addEventListener("click", stopAll);
+const intEl = document.getElementById("intensity"); intEl.value = Math.round(S.intensity * 100);
+intEl.addEventListener("input", () => { S.intensity = intEl.value / 100; localStorage.setItem("hv_int", intEl.value); });
+const ff = document.getElementById("flipFront"), fb = document.getElementById("flipBack");
+ff.checked = S.flipFront; fb.checked = S.flipBack;
+ff.addEventListener("change", () => { S.flipFront = ff.checked; localStorage.setItem("hv_ff", ff.checked ? "1" : "0"); });
+fb.addEventListener("change", () => { S.flipBack = fb.checked; localStorage.setItem("hv_fb", fb.checked ? "1" : "0"); });
+document.getElementById("colTestBtn").addEventListener("click", startColumnTest);
+document.getElementById("motorTestBtn").addEventListener("click", startMotorTest);
+
+function buildFx() {
+  const box = document.getElementById("fxList"); box.innerHTML = "";
+  for (const k of Object.keys(FX)) {
+    const b = document.createElement("button"); const [name, desc] = t("fx")[k];
+    b.innerHTML = `<b>${name}</b><span>${desc}</span>`;
+    b.addEventListener("click", () => { S.fx = { ...FX[k], t0: performance.now() }; });
+    box.appendChild(b);
+  }
+}
+
+/* ---------- status, log, language ---------- */
+let stKey = "none";
+function setStatus(k) {
+  stKey = k;
+  const el = document.getElementById("status");
+  el.textContent = t({ none: "stNone", connecting: "stConnecting", conn: "stConn", sim: "stSim" }[k]);
+  el.className = "chip" + (k === "conn" ? " ok" : k === "sim" ? " sim" : "");
+  document.getElementById("connectBtn").textContent = t(k === "conn" ? "disconnect" : "connect");
+}
+function log(s) { const el = document.getElementById("log"); el.textContent = (new Date().toLocaleTimeString() + "  " + s + "\n" + el.textContent).slice(0, 4000); }
+function showNoBle() {
+  const el = document.getElementById("noBle");
+  el.textContent = !window.isSecureContext ? t("insecure") : t("noBle");
+  el.style.display = "block";
+}
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-t]").forEach(el => { const v = t(el.dataset.t); if (typeof v === "string") el.textContent = v; });
+  document.getElementById("langBtn").textContent = lang === "zh" ? "EN" : "中文";
+  setGuide(S.guide); updateSimBtn(); setStatus(stKey); buildFx(); setMotion(S.motion);
+  if (document.getElementById("noBle").style.display === "block") showNoBle();
+  document.title = t("title");
+}
+document.getElementById("langBtn").addEventListener("click", () => { lang = lang === "zh" ? "en" : "zh"; localStorage.setItem("hv_lang", lang); applyLang(); });
+
+/* ---------- init ---------- */
+makeGrid(document.getElementById("viewFront"), "front", false);
+makeGrid(document.getElementById("viewBack"), "back", false);
+makeGrid(document.getElementById("padFront"), "front", true);
+makeGrid(document.getElementById("padBack"), "back", true);
+applyLang();
+if (!navigator.bluetooth || !window.isSecureContext) { showNoBle(); S.sim = true; updateSimBtn(); setStatus("sim"); }
+else if (navigator.bluetooth.getAvailability) navigator.bluetooth.getAvailability().then(a => { if (!a) log("Bluetooth is off or unavailable on this phone"); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopAll(); });
+// expose for tests
+window.__hv = { buildFrame, directionColumns, front, back, S, FRONT_MAP, BACK_MAP };
+</script>
+</body>
+</html>

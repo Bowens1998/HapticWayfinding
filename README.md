@@ -57,6 +57,7 @@ Rendering: URP with HDR + ACES tonemapping, mild bloom and vignette, SSAO (ambie
 HapticWayfinding/
 ├── README.md / README.zh-CN.md      # this guide (English / Chinese)
 ├── CLAUDE.md                        # project notes for Claude Code (read automatically when Claude is opened here)
+├── docs/index.html                # phone web app: drive the vest over Bluetooth, no PC/VR (section 9)
 ├── tools/
 │   ├── vest_test.py                 # test the vest without Unity (motor order / column directions)
 │   └── latency_test.ps1             # test without Unity whether vibration delay builds up over time
@@ -154,7 +155,7 @@ Without a headset the app falls back to a desktop simulator: W/A/S/D to move, Q/
 | C / K / J / X | Column test / rotating sweep / motor-by-motor test / stop test |
 | L | Start / stop CSV logging (saved in `HapticWayfindingVR/Logs/`, never committed to git) |
 | F5 / F6 / F7 / F8 | Send format (VestFront+VestBack ↔ Vest 40-point) / flip front L-R / flip back L-R / reset (saved automatically) |
-| F1 / F2 | Show/hide the key list and full status (hidden by default) / vest visualiser |
+| F1 / F2 / F3 | Show/hide the key list and full status (hidden by default) / vest visualiser / the whole top-left status box (desktop window only, never in the headset) |
 
 ## 8. Known issues and notes
 
@@ -166,3 +167,13 @@ Without a headset the app falls back to a desktop simulator: W/A/S/D to move, Q/
 - The row of red / yellow dots in the bottom-left of the original video could not be interpreted and is not reproduced.
 - Direction uses the **headset** orientation by default. For torso orientation (cue unchanged when only the head turns), strap a VIVE Tracker to the chest and point `DirectionalHapticGuide.body` at it.
 - **Safety**: the participant is fully immersed and cannot see the real room — always have a spotter and keep the area clear of obstacles.
+
+## 9. Phone demo — vest only, no PC or headset
+
+`docs/index.html` is a single-page web app that drives the vest straight from a phone over Bluetooth (Web Bluetooth), for demos where a PC and VR headset are impractical. Hosted at **https://bowens1998.github.io/HapticWayfinding/** (GitHub Pages, `main` branch, `/docs` folder).
+
+- **Phones**: Android → Chrome. iPhone → Safari has no Web Bluetooth; use the free **Bluefy** browser. Without a vest (or on an unsupported browser) the page runs in demo mode and only animates the vest preview.
+- **Before connecting**: close bHaptics Player on every PC and phone (the vest takes one connection at a time), switch the vest on (LED blinking blue), tap **Connect vest**, pick `TactSuit…` / `Tactot…`.
+- **Direction**: the same idea as the VR demo — a person around you, the vest vibrates on the side facing them (same adjacent-pair column mapping). Drag the person, let them walk around or jump randomly, or **Turn phone**: hold the phone flat and turn your body; the person stays put and the cue moves across your torso.
+- **Touch**: tap or slide over the front/back 4×5 grids. **Effects**: heartbeat, impacts, around-the-body, rising, alarm, sweep, shoulder tap. **Setup**: intensity, column / motor test, left-right flips (saved on the phone).
+- **Protocol** (public reverse-engineering — [SenseShift](https://github.com/senseshift/senseshift-firmware), [bhaptics-linux](https://github.com/MutenCath/bhaptics-linux)): service `6e400001-b5a3-f393-e0a9-e50e24dcca9e`, motor characteristic `6e40000a-…` (fallback `6e400002-…`), 20-byte frames, two motors per byte (4-bit, 0–15), 40 motors. Not an official bHaptics API.

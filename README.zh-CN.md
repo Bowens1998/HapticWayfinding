@@ -57,6 +57,7 @@
 HapticWayfinding/
 ├── README.md / README.zh-CN.md      # 本说明（英文 / 中文）
 ├── CLAUDE.md                        # 给 Claude Code 的项目说明（在本目录打开 Claude 时会自动读取）
+├── docs/index.html                # 手机网页 App：手机蓝牙直接控制背心，不需要电脑和 VR（见第 9 节）
 ├── tools/
 │   ├── vest_test.py                 # 不需要 Unity，单独测试背心（马达顺序 / 列方向）
 │   └── latency_test.ps1             # 不需要 Unity，测振动延迟会不会越积越大
@@ -154,7 +155,7 @@ HapticWayfinding/
 | C / K / J / X | 列测试 / 旋转扫描 / 逐马达测试 / 停止测试 |
 | L | 开始 / 停止记录 CSV（保存在 `HapticWayfindingVR/Logs/`，不会上传到 git）|
 | F5 / F6 / F7 / F8 | 发送格式（VestFront+VestBack ↔ Vest 40 点）/ 前片左右翻转 / 后片左右翻转 / 恢复默认（自动保存）|
-| F1 / F2 | 显示或隐藏按键说明和完整状态（默认隐藏）/ 背心可视化 |
+| F1 / F2 / F3 | 显示或隐藏按键说明和完整状态（默认隐藏）/ 背心可视化 / 整个左上角状态框（只在电脑窗口显示，头显里本来就看不到）|
 
 ## 8. 已知问题与注意事项
 
@@ -166,3 +167,13 @@ HapticWayfinding/
 - 视频左下角有一排红 / 黄圆点，含义看不出来，本项目没有复现。
 - 方向默认取**头显**朝向。如果需要"躯干朝向"（只转头时振动不变），可以在胸前绑一个 VIVE Tracker，再把 `DirectionalHapticGuide.body` 指向它。
 - **安全**：受试者戴着头显看不见真实房间，旁边一定要有人看护，房间里的障碍物要清空。
+
+## 9. 手机演示：只用背心，不需要电脑和头显
+
+`docs/index.html` 是一个单页网页 App，手机直接通过蓝牙（Web Bluetooth）控制背心，适合不方便带电脑和 VR 头显的场合。网址：**https://bowens1998.github.io/HapticWayfinding/**（GitHub Pages，`main` 分支的 `/docs` 文件夹）。
+
+- **手机**：安卓用 Chrome。iPhone 的 Safari 不支持 Web Bluetooth，请用免费的 **Bluefy** 浏览器。没有背心或浏览器不支持时，页面自动进入演示模式，只在屏幕上显示振动效果。
+- **连接前**：关掉所有电脑和手机上的 bHaptics Player（背心同一时间只能连一个设备），打开背心电源（指示灯闪蓝色），点 **连接背心**，选 `TactSuit…` 或 `Tactot…`。
+- **方位**：和 VR 演示同一个思路——周围有一个人，背心在你身体朝向他的那一侧振动（同样的相邻两列映射）。可以拖动这个人、让他绕圈走或随机出现，也可以选 **转动手机**：把手机平放在身前转身，那个人位置不变，振动在躯干上随转身移动。
+- **点触**：在前片、后片的 4×5 网格上点或滑动。**效果**：心跳、冲击、绕身一圈、由下往上、警报、左右扫动、拍肩。**设置**：强度、列测试/逐个马达测试、左右翻转（保存在手机上）。
+- **协议**（来自公开的逆向资料：[SenseShift](https://github.com/senseshift/senseshift-firmware)、[bhaptics-linux](https://github.com/MutenCath/bhaptics-linux)）：服务 `6e400001-b5a3-f393-e0a9-e50e24dcca9e`，马达特征值 `6e40000a-…`（备用 `6e400002-…`），每帧 20 字节，每字节两个马达（4 位，0–15），共 40 个马达。不是 bHaptics 官方接口。
