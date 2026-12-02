@@ -347,10 +347,22 @@ async function send() {
     else if (S.ch.writeValueWithResponse) await S.ch.writeValueWithResponse(f);
     else await S.ch.writeValue(f);
     S.lastFrame = key; S.lastSend = now;
-  } catch (e) { connMsg("✗ write failed: " + (e.name ? e.name + ": " : "") + e.message, true); }
+  } catch (e) { connMsg("✗ write failed: " + errText(e), true); }
   S.writing = false;
 }
-const EXTRA_SVCS = [0x180f, 0x180a, 0xfe59, "0000fe59-0000-1000-8000-00805f9b34fb"];
+// full lowercase 128-bit UUID strings only: some iOS Web-BLE browsers (Bluefy) reject numeric / duplicate entries
+const EXTRA_SVCS = ["0000180f-0000-1000-8000-00805f9b34fb", "0000fe59-0000-1000-8000-00805f9b34fb"];
+function errText(e) {
+  if (e === undefined) return "(no error object — the browser rejected the request without a reason; was the device list shown?)";
+  if (e === null) return "null";
+  if (typeof e !== "object") return String(e);
+  const parts = [];
+  if (e.name) parts.push(e.name);
+  if (e.message) parts.push(e.message);
+  if (e.code !== undefined) parts.push("code " + e.code);
+  if (!parts.length) { try { parts.push(JSON.stringify(e)); } catch (x) { parts.push(String(e)); } }
+  return parts.join(": ");
+}
 function connMsg(text, err) { const el = document.getElementById("connMsg"); el.textContent = text; el.classList.toggle("err", !!err); log(text); }
 async function connect(scanAll) {
   if (S.dev && S.dev.gatt.connected) { S.dev.gatt.disconnect(); return; }
@@ -360,8 +372,9 @@ async function connect(scanAll) {
     setStatus("connecting");
     const all = scanAll === true || document.getElementById("allDevices").checked;
     const opts = all
-      ? { acceptAllDevices: true, optionalServices: [SVC, ...EXTRA_SVCS] }
-      : { filters: [{ namePrefix: "TactSuit" }, { namePrefix: "Tactot" }, { namePrefix: "Tact" }, { services: [SVC] }], optionalServices: [SVC, ...EXTRA_SVCS] };
+      ? { acceptAllDevices: true, optionalServices: [SVC] }
+      : { filters: [{ namePrefix: "Tact" }, { services: [SVC] }], optionalServices: [SVC, ...EXTRA_SVCS] };
+    log("requestDevice " + JSON.stringify(opts));
     connMsg("1/5 choosing device…");
     const dev = await navigator.bluetooth.requestDevice(opts);
     S.dev = dev;
@@ -399,7 +412,7 @@ async function connect(scanAll) {
     await writeFrame(test); await new Promise(r => setTimeout(r, 400)); await writeFrame(new Uint8Array(20));
     connMsg("5/5 OK — " + (dev.name || "vest") + " connected. Did the whole vest buzz briefly?");
   } catch (e) {
-    connMsg("✗ failed at: " + step + "\n" + (e.name ? e.name + ": " : "") + e.message, true);
+    connMsg("✗ failed at: " + step + "\n" + errText(e) + "\n[" + navigator.userAgent.replace(/^Mozilla\/5.0 /, "") + "]", true);
     setStatus(S.ch ? "conn" : (S.sim ? "sim" : "none"));
   }
 }
