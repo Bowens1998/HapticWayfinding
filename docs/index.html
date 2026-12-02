@@ -58,6 +58,9 @@
   input[type=range] { width: 55%; accent-color: var(--accent); }
   input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
   #log { font: 11.5px/1.35 ui-monospace, Menlo, Consolas, monospace; color: var(--muted); white-space: pre-wrap; max-height: 140px; overflow: auto; margin-top: 8px; }
+  .connmsg { margin-top: 8px; font: 12.5px/1.4 ui-monospace, Menlo, Consolas, monospace; color: var(--muted); white-space: pre-wrap; }
+  .connmsg:empty { display: none; }
+  .connmsg.err { color: #ffb4b4; }
   .stopbar { position: sticky; bottom: 0; padding: 10px 0 4px; background: linear-gradient(transparent, var(--bg) 35%); }
   .stopbar button { width: 100%; background: #3a1d1d; border-color: #6b2b2b; color: #ffb4b4; font-weight: 600; }
   .preview-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
@@ -79,6 +82,8 @@
       <button class="primary" id="connectBtn" data-t="connect">Connect vest</button>
       <button id="simBtn" data-t="simMode">Demo mode (no vest)</button>
     </div>
+    <div class="row" style="margin-top:8px"><button class="small" id="scanAllBtn" data-t="scanAll">Scan all Bluetooth devices</button></div>
+    <div id="connMsg" class="connmsg"></div>
     <p class="hint" data-t="connectHint">Turn the vest on (LED blinking blue), then tap Connect and pick "TactSuit…" / "Tactot…". Close the bHaptics app on this phone and on any PC first — the vest accepts one connection at a time.</p>
   </div>
 
@@ -179,7 +184,7 @@ const COLS = 4, ROWS = 5, TICK_MS = 40;
 const T = {
   en: {
     title: "Haptic Vest Demo", subtitle: "bHaptics TactSuit / Tactot · phone → Bluetooth → vest",
-    connect: "Connect vest", disconnect: "Disconnect", simMode: "Demo mode (no vest)", simOn: "Demo mode: ON",
+    connect: "Connect vest", disconnect: "Disconnect", scanAll: "Scan all Bluetooth devices", simMode: "Demo mode (no vest)", simOn: "Demo mode: ON",
     connectHint: "Turn the vest on (LED blinking blue), then tap Connect and pick \"TactSuit…\" / \"Tactot…\". Close the bHaptics app on this phone and on any PC first — the vest accepts one connection at a time.",
     tabDir: "Direction", tabPad: "Touch", tabFx: "Effects", tabSet: "Setup",
     bearing: "Bearing", guideStart: "▶ Start guidance", guideStop: "❚❚ Pause guidance",
@@ -206,7 +211,7 @@ const T = {
   },
   zh: {
     title: "触觉背心演示", subtitle: "bHaptics TactSuit / Tactot · 手机 → 蓝牙 → 背心",
-    connect: "连接背心", disconnect: "断开", simMode: "演示模式（不接背心）", simOn: "演示模式：开",
+    connect: "连接背心", disconnect: "断开", scanAll: "扫描所有蓝牙设备", simMode: "演示模式（不接背心）", simOn: "演示模式：开",
     connectHint: "打开背心电源（指示灯闪蓝色），点“连接背心”，在弹窗里选 “TactSuit…” 或 “Tactot…”。请先关掉这台手机和电脑上的 bHaptics 程序——背心同一时间只能连一个设备。",
     tabDir: "方位", tabPad: "点触", tabFx: "效果", tabSet: "设置",
     bearing: "方位角", guideStart: "▶ 开始引导", guideStop: "❚❚ 暂停引导",
@@ -342,36 +347,71 @@ async function send() {
     else if (S.ch.writeValueWithResponse) await S.ch.writeValueWithResponse(f);
     else await S.ch.writeValue(f);
     S.lastFrame = key; S.lastSend = now;
-  } catch (e) { log("write failed: " + e.message); }
+  } catch (e) { connMsg("✗ write failed: " + (e.name ? e.name + ": " : "") + e.message, true); }
   S.writing = false;
 }
-async function connect() {
+const EXTRA_SVCS = [0x180f, 0x180a, 0xfe59, "0000fe59-0000-1000-8000-00805f9b34fb"];
+function connMsg(text, err) { const el = document.getElementById("connMsg"); el.textContent = text; el.classList.toggle("err", !!err); log(text); }
+async function connect(scanAll) {
   if (S.dev && S.dev.gatt.connected) { S.dev.gatt.disconnect(); return; }
-  if (!navigator.bluetooth) { showNoBle(); return; }
+  if (!navigator.bluetooth) { showNoBle(); connMsg("navigator.bluetooth missing: this browser has no Web Bluetooth (iPhone: use Bluefy).", true); return; }
+  let step = "request device";
   try {
     setStatus("connecting");
-    const opts = document.getElementById("allDevices").checked
-      ? { acceptAllDevices: true, optionalServices: [SVC] }
-      : { filters: [{ namePrefix: "TactSuit" }, { namePrefix: "Tactot" }, { namePrefix: "Tact" }, { services: [SVC] }], optionalServices: [SVC] };
+    const all = scanAll === true || document.getElementById("allDevices").checked;
+    const opts = all
+      ? { acceptAllDevices: true, optionalServices: [SVC, ...EXTRA_SVCS] }
+      : { filters: [{ namePrefix: "TactSuit" }, { namePrefix: "Tactot" }, { namePrefix: "Tact" }, { services: [SVC] }], optionalServices: [SVC, ...EXTRA_SVCS] };
+    connMsg("1/5 choosing device…");
     const dev = await navigator.bluetooth.requestDevice(opts);
-    S.dev = dev; log("selected: " + (dev.name || dev.id));
+    S.dev = dev;
+    connMsg("2/5 connecting to " + (dev.name || dev.id) + "…");
     dev.addEventListener("gattserverdisconnected", () => { S.ch = null; setStatus("none"); log("disconnected"); });
+    step = "gatt connect";
     const server = await dev.gatt.connect();
-    const svc = await server.getPrimaryService(SVC);
-    let ch = null;
-    for (const uuid of [CH_MOTOR_STABLE, CH_MOTOR]) { try { ch = await svc.getCharacteristic(uuid); log("motor characteristic " + uuid.slice(4, 8)); break; } catch (e) { log("no " + uuid.slice(4, 8)); } }
-    if (!ch) throw new Error("motor characteristic not found");
-    S.noResp = !!(ch.properties && ch.properties.writeWithoutResponse);
+    connMsg("3/5 connected, looking for motor service…");
+    step = "motor service";
+    let svc;
+    try { svc = await server.getPrimaryService(SVC); }
+    catch (e) {
+      let list = "";
+      try { list = (await server.getPrimaryServices()).map(x => x.uuid).join("\n"); } catch (e2) { list = "(could not list: " + e2.message + ")"; }
+      throw new Error("motor service 6e400001 not found (" + e.message + ").\nServices on this device:\n" + (list || "(none visible)"));
+    }
+    step = "motor characteristic";
+    let ch = null; const tried = [];
+    for (const uuid of [CH_MOTOR_STABLE, CH_MOTOR]) { try { ch = await svc.getCharacteristic(uuid); break; } catch (e) { tried.push(uuid.slice(4, 8) + ": " + e.message); } }
+    if (!ch) {
+      let list = "";
+      try { list = (await svc.getCharacteristics()).map(c => c.uuid.slice(4, 8) + " " + JSON.stringify(c.properties)).join("\n"); } catch (e2) { list = e2.message; }
+      throw new Error("motor characteristic not found.\n" + tried.join("\n") + "\nCharacteristics:\n" + list);
+    }
+    const pr = ch.properties || {};
+    S.noResp = !!pr.writeWithoutResponse;
+    connMsg("4/5 motor char " + ch.uuid.slice(4, 8) + " (write" + (pr.writeWithoutResponse ? ", no-response" : "") + (pr.write ? ", with-response" : "") + "), sending test buzz…");
     S.ch = ch; S.lastFrame = "";
     S.sim = false; updateSimBtn();
     setStatus("conn");
     try { const b = await (await svc.getCharacteristic(CH_BATTERY)).readValue(); document.getElementById("battery").textContent = t("batt") + " " + b.getUint8(0) + "%"; } catch (e) { /* optional */ }
-    // short hello buzz so the wearer knows it worked
-    S.fx = { ...FX.knock, t0: performance.now() };
+    step = "first write";
+    // direct test write so a write error shows up here, not silently in the loop
+    const test = new Uint8Array(20).fill(0x88);
+    await writeFrame(test); await new Promise(r => setTimeout(r, 400)); await writeFrame(new Uint8Array(20));
+    connMsg("5/5 OK — " + (dev.name || "vest") + " connected. Did the whole vest buzz briefly?");
   } catch (e) {
-    log("connect: " + e.message);
+    connMsg("✗ failed at: " + step + "\n" + (e.name ? e.name + ": " : "") + e.message, true);
     setStatus(S.ch ? "conn" : (S.sim ? "sim" : "none"));
   }
+}
+async function writeFrame(f) {
+  while (S.writing) await new Promise(r => setTimeout(r, 5));
+  S.writing = true;
+  try {
+    if (S.noResp && S.ch.writeValueWithoutResponse) await S.ch.writeValueWithoutResponse(f);
+    else if (S.ch.writeValueWithResponse) await S.ch.writeValueWithResponse(f);
+    else await S.ch.writeValue(f);
+    S.lastFrame = Array.from(f).join(","); S.lastSend = performance.now();
+  } finally { S.writing = false; }
 }
 async function stopAll() {
   S.fx = null; calib = null; S.taps = []; S.pad.front.clear(); S.pad.back.clear();
@@ -520,7 +560,8 @@ document.querySelectorAll("#motionRow button").forEach(b => b.addEventListener("
   setMotion(m);
   if (m !== "manual") setGuide(true);
 }));
-document.getElementById("connectBtn").addEventListener("click", connect);
+document.getElementById("connectBtn").addEventListener("click", () => connect(false));
+document.getElementById("scanAllBtn").addEventListener("click", () => connect(true));
 document.getElementById("simBtn").addEventListener("click", () => { S.sim = !S.sim; updateSimBtn(); if (!S.ch) setStatus(S.sim ? "sim" : "none"); });
 function updateSimBtn() { const b = document.getElementById("simBtn"); b.classList.toggle("on", S.sim); b.textContent = t(S.sim ? "simOn" : "simMode"); }
 document.getElementById("stopBtn").addEventListener("click", stopAll);
