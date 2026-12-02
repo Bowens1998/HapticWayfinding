@@ -176,4 +176,4 @@ HapticWayfinding/
 - **连接前**：关掉所有电脑和手机上的 bHaptics Player（背心同一时间只能连一个设备），打开背心电源（指示灯闪蓝色），点 **连接背心**，选 `TactSuit…` 或 `Tactot…`。
 - **方位**：和 VR 演示同一个思路——周围有一个人，背心在你身体朝向他的那一侧振动（同样的相邻两列映射）。可以拖动这个人、让他绕圈走或随机出现，也可以选 **转动手机**：把手机平放在身前转身，那个人位置不变，振动在躯干上随转身移动。
 - **点触**：在前片、后片的 4×5 网格上点或滑动。**效果**：心跳、冲击、绕身一圈、由下往上、警报、左右扫动、拍肩。**设置**：强度、列测试/逐个马达测试、左右翻转（保存在手机上）。
-- **协议**（来自公开的逆向资料：[SenseShift](https://github.com/senseshift/senseshift-firmware)、[bhaptics-linux](https://github.com/MutenCath/bhaptics-linux)）：服务 `6e400001-b5a3-f393-e0a9-e50e24dcca9e`，马达特征值 `6e40000a-…`（备用 `6e400002-…`），每帧 20 字节，每字节两个马达（4 位，0–15），共 40 个马达。不是 bHaptics 官方接口。
+- **协议**（来自公开的逆向资料：[SenseShift](https://github.com/senseshift/senseshift-firmware)、[bhaptics-linux](https://github.com/MutenCath/bhaptics-linux)）：服务 `6e400001-b5a3-f393-e0a9-e50e24dcca9e`，马达特征值 `6e40000a-…`（备用 `6e400002-…`），每帧 20 字节，每字节两个马达（4 位，0–15），共 40 个马达；前片的马达对应表相对 bhaptics-linux 做了左右镜像，以匹配我们的背心（已在背心上验证）。不是 bHaptics 官方接口。

@@ -170,13 +170,16 @@
  * Dot grid (what the bHaptics Player calls index 0..19): row-major 4 x 5,
  * column 0 = wearer's LEFT on both front and back (verified on our Tactot in
  * the HapticWayfinding VR project). Dot -> 40-slot frame index tables below
- * are the X40 defaults from bhaptics-linux / freehaptics.
+ * start from the X40 defaults in bhaptics-linux / freehaptics; the front table
+ * is mirrored left-right to match our vest (tested on the vest).
  * ------------------------------------------------------------------------- */
 const SVC = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
 const CH_MOTOR_STABLE = "6e40000a-b5a3-f393-e0a9-e50e24dcca9e";
 const CH_MOTOR = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
 const CH_BATTERY = "6e400008-b5a3-f393-e0a9-e50e24dcca9e";
-const FRONT_MAP = [31, 30, 1, 0, 33, 32, 3, 2, 35, 34, 5, 4, 37, 36, 7, 6, 39, 38, 9, 8];
+// Front rows are mirrored relative to the bhaptics-linux defaults ([31,30,1,0, …]): on our Tactot that table
+// put "right" on the wearer's front LEFT (verified 2026-12-02 on the vest); the back table is correct as is.
+const FRONT_MAP = [0, 1, 30, 31, 2, 3, 32, 33, 4, 5, 34, 35, 6, 7, 36, 37, 8, 9, 38, 39];
 const BACK_MAP = [10, 11, 20, 21, 12, 13, 22, 23, 14, 15, 24, 25, 16, 17, 26, 27, 18, 19, 28, 29];
 const COLS = 4, ROWS = 5, TICK_MS = 40;
 
@@ -239,6 +242,10 @@ const T = {
 };
 let lang = (localStorage.getItem("hv_lang") || (navigator.language || "").toLowerCase().startsWith("zh") && "zh") || "en";
 const t = k => T[lang][k];
+
+/* ---------- one-time migration ---------- */
+// v2 corrected the front table in code; a "front swapped" tick saved against the old table would now double-flip.
+try { if (localStorage.getItem("hv_map_v") !== "2") { localStorage.removeItem("hv_ff"); localStorage.setItem("hv_map_v", "2"); } } catch (e) { }
 
 /* ---------- state ---------- */
 const S = {
